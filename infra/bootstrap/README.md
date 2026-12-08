@@ -26,7 +26,8 @@ created after mid-2026; check with `gh api repos/OWNER/REPO/actions/oidc/customi
 - **AWS:** `PowerUserAccess` (no IAM) plus IAM only on `ccproj-*` roles, users and policies.
   Every role or user the pipeline creates **must** carry the permissions boundary
   `PowerUserAccess`, and the boundary cannot be removed, so nothing the pipeline creates
-  can be more powerful than the pipeline. The role is named `github-ccproj` (not `ccproj-*`),
+  can be more powerful than the pipeline. It may also manage the one IAM OIDC provider for
+  our Entra tenant (keyless Azure API -> S3 access, see infra/aws). The role is named `github-ccproj` (not `ccproj-*`),
   so it cannot edit itself. Checked with `aws iam simulate-principal-policy`.
 - **Azure:** Contributor and *Role Based Access Control Administrator* on `ccproj-rg` only,
   not the subscription. A condition limits role grants to Key Vault Secrets User,

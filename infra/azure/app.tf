@@ -1,0 +1,65 @@
+# ---------- Front end: Static Web Apps, Free plan ----------
+resource "azurerm_static_web_app" "web" {
+  name                = "ccproj-web"
+  location            = var.static_web_app_location
+  resource_group_name = data.azurerm_resource_group.app.name
+  sku_tier            = "Free"
+  sku_size            = "Free"
+  tags                = local.tags
+}
+
+# ---------- API: App Service, Linux, F1 (Free) ----------
+resource "azurerm_service_plan" "api" {
+  name                = "ccproj-plan"
+  location            = var.location
+  resource_group_name = data.azurerm_resource_group.app.name
+  os_type             = "Linux"
+  sku_name            = "F1" # free; never B1 or above
+  tags                = local.tags
+}
+
+resource "azurerm_linux_web_app" "api" {
+  name                = "ccproj-api-${local.suffix}"
+  location            = var.location
+  resource_group_name = data.azurerm_resource_group.app.name
+  service_plan_id     = azurerm_service_plan.api.id
+  https_only          = true
+  tags                = local.tags
+
+  # Deploy with Entra ID (az webapp deploy), never with publishing passwords.
+  ftp_publish_basic_authentication_enabled       = false
+  webdeploy_publish_basic_authentication_enabled = false
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  site_config {
+    always_on           = false # not available on F1
+    ftps_state          = "Disabled"
+    minimum_tls_version = "1.2"
+    app_command_line    = "node server.js"
+
+    application_stack {
+      node_version = "22-lts"
+    }
+  }
+
+  # No secret values here: NOTIFY_KEY is a Key Vault reference, resolved by the
+  # platform with the app's managed identity.
+  app_settings = {
+    SCM_DO_BUILD_DURING_DEPLOYMENT = "false"
+    TENANT_ID                      = data.azurerm_client_config.current.tenant_id
+    API_CLIENT_ID                  = azuread_application.api.client_id
+    API_SCOPE                      = local.api_scope
+    ALLOWED_ORIGINS                = "${local.web_origin},${var.dev_origin}"
+    COSMOS_ENDPOINT                = azurerm_cosmosdb_account.db.endpoint
+    COSMOS_DATABASE                = azurerm_cosmosdb_sql_database.gallery.name
+    COSMOS_CONTAINER               = azurerm_cosmosdb_sql_container.photos.name
+    PHOTOS_BUCKET                  = local.photos_bucket
+    AWS_REGION                     = var.aws_region
+    AWS_ROLE_ARN                   = local.aws_api_role_arn
+    AWS_TOKEN_SCOPE                = "api://${azuread_application.aws_federation.client_id}/.default"
+    NOTIFY_KEY                     = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault_secret.notify_key.versionless_id})"
+  }
+}

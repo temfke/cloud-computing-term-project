@@ -55,3 +55,7 @@ node_modules/
 # Build artifacts
 dist/
 *.zip
+# Claude Code personal settings
+.claude/settings.local.json
+# Terraform build output (Lambda zip)
+.build/

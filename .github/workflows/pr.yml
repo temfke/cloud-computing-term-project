@@ -1,0 +1,110 @@
+name: PR checks
+
+# Every pull request: secret scan, tests, Terraform fmt/validate/plan for both clouds.
+# Cloud access is OIDC only; this repository stores no cloud secrets.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: 1.16.2
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  # azurerm/azuread providers and the azurerm backend log in with the GitHub OIDC token.
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_admin_object_id: ${{ vars.AZURE_ADMIN_OBJECT_ID }}
+
+jobs:
+  secret-scan:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (checksum verified)
+        env:
+          VERSION: 8.30.1
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}"
+          curl -sSfLO "$base/gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/gitleaks_${VERSION}_checksums.txt"
+          grep "gitleaks_${VERSION}_linux_x64.tar.gz" "gitleaks_${VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "gitleaks_${VERSION}_linux_x64.tar.gz" gitleaks
+      - name: Scan
+        run: ./gitleaks git --redact --verbose --exit-code 1 .
+
+  code:
+    name: Tests and syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: API tests
+        working-directory: api
+        run: npm ci && npm test
+      - name: Lambda tests
+        working-directory: function
+        run: npm ci && npm test
+      - name: Front-end syntax
+        run: for f in frontend/js/*.js; do node --check "$f"; done
+
+  plan-azure:
+    name: Terraform plan (Azure)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/azure
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive ..
+      - run: terraform init
+      - run: terraform validate
+      - name: Plan
+        run: |
+          terraform plan -no-color -out=tfplan | tee plan.txt
+          { echo '### Azure plan'; echo '```'; grep -E '^\s+# |^Plan:|^No changes' plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  plan-aws:
+    name: Terraform plan (AWS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build Lambda package (Linux x64 binaries for sharp)
+        working-directory: function
+        run: npm ci --omit=dev
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Init, validate, plan
+        working-directory: infra/aws
+        run: |
+          terraform init
+          terraform validate
+          terraform plan -no-color -out=tfplan | tee plan.txt
+          { echo '### AWS plan'; echo '```'; grep -E '^\s+# |^Plan:|^No changes' plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

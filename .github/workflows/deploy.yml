@@ -1,0 +1,152 @@
+name: Deploy
+
+# Merge to main: apply Azure, then AWS (it reads Azure's outputs), then ship the
+# API and the front end. Cloud access is OIDC only.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: 1.16.2
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_admin_object_id: ${{ vars.AZURE_ADMIN_OBJECT_ID }}
+
+jobs:
+  azure-infra:
+    name: Terraform apply (Azure)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/azure
+    outputs:
+      tenant_id: ${{ steps.out.outputs.tenant_id }}
+      web_url: ${{ steps.out.outputs.web_url }}
+      api_url: ${{ steps.out.outputs.api_url }}
+      api_app_name: ${{ steps.out.outputs.api_app_name }}
+      static_web_app_name: ${{ steps.out.outputs.static_web_app_name }}
+      web_client_id: ${{ steps.out.outputs.web_client_id }}
+      api_scope: ${{ steps.out.outputs.api_scope }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - run: terraform init
+      - run: terraform apply -auto-approve -no-color
+      - name: Export outputs (public IDs and URLs only)
+        id: out
+        run: |
+          for name in tenant_id web_url api_url api_app_name static_web_app_name web_client_id api_scope; do
+            echo "$name=$(terraform output -raw $name)" >> "$GITHUB_OUTPUT"
+          done
+          echo "Front end: $(terraform output -raw web_url)" >> "$GITHUB_STEP_SUMMARY"
+
+  aws-infra:
+    name: Terraform apply (AWS)
+    needs: azure-infra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build Lambda package (Linux x64 binaries for sharp)
+        working-directory: function
+        run: npm ci --omit=dev
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Apply
+        working-directory: infra/aws
+        run: |
+          terraform init
+          terraform apply -auto-approve -no-color
+
+  api:
+    name: Deploy API (App Service)
+    needs: azure-infra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Package
+        working-directory: api
+        run: |
+          npm ci --omit=dev
+          zip -qr ../api.zip . -x 'test/*'
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy (Entra ID auth, no publishing password)
+        run: |
+          az webapp deploy --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ needs.azure-infra.outputs.api_app_name }}" \
+            --src-path api.zip --type zip --timeout 600000
+      - name: Health check
+        run: |
+          for i in $(seq 1 20); do
+            curl -sSf "${{ needs.azure-infra.outputs.api_url }}/healthz" && exit 0
+            sleep 15
+          done
+          exit 1
+
+  web:
+    name: Deploy front end (Static Web Apps)
+    needs: azure-infra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write runtime config (public values only)
+        run: |
+          cat > frontend/js/config.js <<EOF
+          window.APP_CONFIG = {
+            apiBaseUrl: '${{ needs.azure-infra.outputs.api_url }}',
+            tenantId: '${{ needs.azure-infra.outputs.tenant_id }}',
+            clientId: '${{ needs.azure-infra.outputs.web_client_id }}',
+            apiScope: '${{ needs.azure-infra.outputs.api_scope }}',
+          };
+          EOF
+          cat frontend/js/config.js
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Fetch deployment token at run time (masked, never stored)
+        run: |
+          token=$(az staticwebapp secrets list --name "${{ needs.azure-infra.outputs.static_web_app_name }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "SWA_TOKEN=$token" >> "$GITHUB_ENV"
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ env.SWA_TOKEN }}
+          action: upload
+          app_location: frontend
+          skip_app_build: true
+          skip_api_build: true
+      - run: echo "Deployed ${{ needs.azure-infra.outputs.web_url }}" >> "$GITHUB_STEP_SUMMARY"
