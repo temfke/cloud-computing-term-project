@@ -84,7 +84,8 @@ jobs:
 
   api:
     name: Deploy API (App Service)
-    needs: azure-infra
+    # After AWS too: the API's startup self-test exchanges a token with AWS STS.
+    needs: [azure-infra, aws-infra]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
