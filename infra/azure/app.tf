@@ -6,6 +6,11 @@ resource "azurerm_static_web_app" "web" {
   sku_tier            = "Free"
   sku_size            = "Free"
   tags                = local.tags
+
+  lifecycle {
+    # Set by the static-web-apps-deploy action on every deploy; not drift.
+    ignore_changes = [repository_url, repository_branch]
+  }
 }
 
 # ---------- API: App Service, Linux, F1 (Free) ----------
