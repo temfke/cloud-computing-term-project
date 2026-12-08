@@ -10,9 +10,15 @@ variable "location" {
 }
 
 variable "static_web_app_location" {
-  description = "Static Web Apps exist in few regions; the content itself is served globally."
+  description = "Static Web Apps exist in few regions (West Europe refused new customers); content is served globally."
   type        = string
-  default     = "westeurope"
+  default     = "eastus2"
+}
+
+variable "app_service_location" {
+  description = "This subscription has F1 quota 0 in Germany West Central and North Europe; Sweden Central has it."
+  type        = string
+  default     = "swedencentral"
 }
 
 variable "aws_account_id" {
