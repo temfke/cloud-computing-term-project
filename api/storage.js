@@ -29,14 +29,39 @@ const s3 = new S3Client({ credentials: awsCredentials });
 // Non-secret claims of a JWT (never log the token itself: it is a credential).
 function describeToken(token) {
   const [header, payload] = token.split('.').slice(0, 2).map((part) => JSON.parse(Buffer.from(part, 'base64url')));
-  return { alg: header.alg, ver: payload.ver, iss: payload.iss, aud: payload.aud, sub: payload.sub, tid: payload.tid };
+  return {
+    alg: header.alg,
+    kid: header.kid,
+    typ: header.typ,
+    nonce: 'nonce' in header,
+    ver: payload.ver,
+    iss: payload.iss,
+    aud: payload.aud,
+    sub: payload.sub,
+    tid: payload.tid,
+  };
+}
+
+// Is the token signed by a key the tenant publishes (what AWS will check)?
+async function checkSignature(token, issuer) {
+  const { createRemoteJWKSet, jwtVerify } = await import('jose');
+  const tenant = issuer.split('/')[3];
+  const jwks = createRemoteJWKSet(new URL(`https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`));
+  try {
+    await jwtVerify(token, jwks, { issuer });
+    return 'signature verifies against the published tenant keys';
+  } catch (err) {
+    return `signature check failed: ${err.code ?? err.name}: ${err.message}`;
+  }
 }
 
 // Run at startup: shows in the logs whether the keyless Azure -> AWS exchange works.
 export async function selfTest() {
   try {
     const { token } = await azureIdentity.getToken(AWS_TOKEN_SCOPE);
-    console.log('federation token claims', JSON.stringify(describeToken(token)));
+    const claims = describeToken(token);
+    console.log('federation token claims', JSON.stringify(claims));
+    console.log('federation', await checkSignature(token, claims.iss));
     const creds = await awsCredentials();
     console.log(`federation OK: AWS credentials until ${creds.expiration.toISOString()}`);
   } catch (err) {
