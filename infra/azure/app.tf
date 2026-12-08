@@ -23,6 +23,16 @@ resource "azurerm_service_plan" "api" {
   tags                = local.tags
 }
 
+# Identity the API uses only for AWS. User-assigned so its client id is known to
+# Terraform: Entra v2 tokens carry it in "azp", and AWS STS checks azp (not aud)
+# against the OIDC provider's client id list. Free.
+resource "azurerm_user_assigned_identity" "api_aws" {
+  name                = "ccproj-api-aws"
+  location            = var.app_service_location
+  resource_group_name = data.azurerm_resource_group.app.name
+  tags                = local.tags
+}
+
 resource "azurerm_linux_web_app" "api" {
   name                = "ccproj-api-${local.suffix}"
   location            = var.app_service_location
@@ -35,8 +45,10 @@ resource "azurerm_linux_web_app" "api" {
   ftp_publish_basic_authentication_enabled       = false
   webdeploy_publish_basic_authentication_enabled = false
 
+  # System-assigned: Cosmos DB and Key Vault. User-assigned: AWS federation.
   identity {
-    type = "SystemAssigned"
+    type         = "SystemAssigned, UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.api_aws.id]
   }
 
   # Keep the API's stdout/stderr for troubleshooting (read via Kudu or the portal).
@@ -81,6 +93,7 @@ resource "azurerm_linux_web_app" "api" {
     PHOTOS_BUCKET                  = local.photos_bucket
     AWS_REGION                     = var.aws_region
     AWS_ROLE_ARN                   = local.aws_api_role_arn
+    AWS_IDENTITY_CLIENT_ID         = azurerm_user_assigned_identity.api_aws.client_id
     AWS_TOKEN_SCOPE                = "api://${azuread_application.aws_federation.client_id}/.default"
     NOTIFY_KEY                     = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault_secret.notify_key.versionless_id})"
   }

@@ -1,10 +1,12 @@
 # ---------- Keyless access for the Azure API ----------
-# The API's managed identity gets an Entra ID token (audience: ccproj-aws-federation)
-# and exchanges it with AWS STS (AssumeRoleWithWebIdentity) for credentials that
-# last one hour. Only that one identity in our tenant is trusted.
+# The API's user-assigned managed identity gets an Entra ID token (audience:
+# ccproj-aws-federation) and exchanges it with AWS STS (AssumeRoleWithWebIdentity)
+# for credentials that last one hour. Only that one identity in our tenant is trusted.
+# Entra v2 tokens carry both "aud" and "azp"; STS then uses azp (the identity's
+# client id) as the audience, so that is what the client id list must hold.
 resource "aws_iam_openid_connect_provider" "entra" {
   url            = "https://${local.entra_issuer}"
-  client_id_list = [local.azure.aws_federation_client_id]
+  client_id_list = [local.azure.api_aws_identity_client_id]
 
   # AWS checks the TLS chain of login.microsoftonline.com against these (it only
   # skips the check for a few IdPs such as GitHub). Microsoft serves two chains
@@ -29,13 +31,14 @@ data "aws_iam_policy_document" "api_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.entra_issuer}:aud"
-      values   = [local.azure.aws_federation_client_id]
+      # azp if present, else aud (either value is ours; sub pins the identity).
+      values = [local.azure.api_aws_identity_client_id, local.azure.aws_federation_client_id]
     }
 
     condition {
       test     = "StringEquals"
       variable = "${local.entra_issuer}:sub"
-      values   = [local.azure.api_principal_id]
+      values   = [local.azure.api_aws_identity_principal_id]
     }
   }
 }

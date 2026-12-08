@@ -27,12 +27,14 @@ data "terraform_remote_state" "azure" {
 
   # Placeholders so a plan works before infra/azure has been applied once.
   defaults = {
-    web_url                  = "https://placeholder.invalid"
-    dev_origin               = "http://localhost:5500"
-    api_url                  = "https://placeholder.invalid"
-    api_principal_id         = "00000000-0000-0000-0000-000000000000"
-    aws_federation_client_id = "00000000-0000-0000-0000-000000000000"
-    notify_key               = "placeholder"
+    web_url                       = "https://placeholder.invalid"
+    dev_origin                    = "http://localhost:5500"
+    api_url                       = "https://placeholder.invalid"
+    api_principal_id              = "00000000-0000-0000-0000-000000000000"
+    api_aws_identity_client_id    = "00000000-0000-0000-0000-000000000000"
+    api_aws_identity_principal_id = "00000000-0000-0000-0000-000000000000"
+    aws_federation_client_id      = "00000000-0000-0000-0000-000000000000"
+    notify_key                    = "placeholder"
   }
 }
 

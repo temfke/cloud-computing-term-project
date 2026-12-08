@@ -25,6 +25,16 @@ output "api_principal_id" {
   value       = azurerm_linux_web_app.api.identity[0].principal_id
 }
 
+output "api_aws_identity_client_id" {
+  description = "Client id of the API's AWS identity; the 'azp' claim AWS STS checks."
+  value       = azurerm_user_assigned_identity.api_aws.client_id
+}
+
+output "api_aws_identity_principal_id" {
+  description = "Object id of the API's AWS identity; the 'sub' claim AWS trusts."
+  value       = azurerm_user_assigned_identity.api_aws.principal_id
+}
+
 output "web_client_id" {
   value = azuread_application.web.client_id
 }

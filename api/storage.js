@@ -6,10 +6,11 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { fromWebToken } from '@aws-sdk/credential-providers';
 import { ManagedIdentityCredential } from '@azure/identity';
 
-const { PHOTOS_BUCKET, AWS_ROLE_ARN, AWS_TOKEN_SCOPE } = process.env;
+const { PHOTOS_BUCKET, AWS_ROLE_ARN, AWS_TOKEN_SCOPE, AWS_IDENTITY_CLIENT_ID } = process.env;
 const REFRESH_MARGIN_MS = 10 * 60 * 1000;
 
-const azureIdentity = new ManagedIdentityCredential();
+// The user-assigned identity made for AWS (its client id is the token's azp).
+const azureIdentity = new ManagedIdentityCredential({ clientId: AWS_IDENTITY_CLIENT_ID });
 let cached;
 
 async function awsCredentials() {
@@ -37,6 +38,7 @@ function describeToken(token) {
     ver: payload.ver,
     iss: payload.iss,
     aud: payload.aud,
+    azp: payload.azp,
     sub: payload.sub,
     tid: payload.tid,
   };
