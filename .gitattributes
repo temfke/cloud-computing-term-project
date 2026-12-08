@@ -1,0 +1,6 @@
+# Terraform heredocs (e.g. the Azure RBAC condition) must not change with the OS.
+*.tf text eol=lf
+*.tfvars.example text eol=lf
+*.hcl text eol=lf
+*.yml text eol=lf
+*.sh text eol=lf
