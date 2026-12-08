@@ -115,6 +115,8 @@ data "aws_iam_policy_document" "project_iam" {
       "arn:aws:iam::${local.account_id}:role/${var.project}-*",
       "arn:aws:iam::${local.account_id}:user/${var.project}-*",
       "arn:aws:iam::${local.account_id}:policy/${var.project}-*",
+      # Trust anchor for keyless Azure API -> AWS access (our Entra tenant only).
+      "arn:aws:iam::${local.account_id}:oidc-provider/login.microsoftonline.com/${var.azure_tenant_id}/v2.0",
     ]
   }
 

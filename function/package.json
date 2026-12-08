@@ -1,0 +1,17 @@
+{
+  "name": "ccproj-thumbnail",
+  "version": "1.0.0",
+  "private": true,
+  "description": "S3-triggered Lambda: makes a thumbnail and tells the Azure API it is ready",
+  "type": "module",
+  "main": "index.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}
