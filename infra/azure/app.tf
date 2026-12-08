@@ -39,6 +39,23 @@ resource "azurerm_linux_web_app" "api" {
     type = "SystemAssigned"
   }
 
+  # Keep the API's stdout/stderr for troubleshooting (read via Kudu or the portal).
+  logs {
+    detailed_error_messages = false
+    failed_request_tracing  = false
+
+    application_logs {
+      file_system_level = "Information"
+    }
+
+    http_logs {
+      file_system {
+        retention_in_days = 3
+        retention_in_mb   = 35
+      }
+    }
+  }
+
   site_config {
     always_on           = false # not available on F1
     ftps_state          = "Disabled"

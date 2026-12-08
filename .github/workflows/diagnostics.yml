@@ -26,6 +26,15 @@ jobs:
           bucket="ccproj-photos-$(aws sts get-caller-identity --query Account --output text)"
           aws s3api list-objects-v2 --bucket "$bucket" \
             --query "reverse(sort_by(Contents || \`[]\`, &LastModified))[:10].[LastModified, Size, Key]" --output table
+      - name: Recent STS web-identity calls (CloudTrail, both STS endpoints)
+        run: |
+          for region in "${{ vars.AWS_REGION }}" us-east-1; do
+            echo "== $region"
+            aws cloudtrail lookup-events --region "$region" --max-results 10 \
+              --lookup-attributes AttributeKey=EventName,AttributeValue=AssumeRoleWithWebIdentity \
+              --query "Events[].CloudTrailEvent" --output json \
+              | jq -r '.[] | fromjson | {time: .eventTime, error: .errorCode, message: .errorMessage, role: .requestParameters.roleArn, idp: .userIdentity.identityProvider, subject: .userIdentity.userName} | tostring'
+          done
       - name: Thumbnail Lambda logs
         env:
           MINUTES: ${{ inputs.minutes }}
