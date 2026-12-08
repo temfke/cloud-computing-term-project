@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars and fill in (not secrets, but terraform.tfvars is git-ignored).
+#   az account show --query "{subscription:id, tenant:tenantId}"
+#   gh api repos/temfke/cloud-computing-term-project --jq ".owner.id, .id"
+azure_subscription_id = "00000000-0000-0000-0000-000000000000"
+azure_tenant_id       = "00000000-0000-0000-0000-000000000000"
+github_owner_id       = 0
+github_repo_id        = 0
