@@ -88,6 +88,23 @@ test('notification with a mismatched thumbnail key is refused', async () => {
   assert.equal(res.status, 400);
 });
 
+test('if signing the upload link fails, no record is created', async () => {
+  const before = docs.length;
+  const original = storage.uploadUrl;
+  storage.uploadUrl = async () => { throw new Error('sts down'); };
+  try {
+    const res = await fetch(`${base}/api/photos`, {
+      method: 'POST',
+      headers: authed,
+      body: JSON.stringify({ fileName: 'x.png', contentType: 'image/png', size: 10 }),
+    });
+    assert.equal(res.status, 500);
+    assert.equal(docs.length, before);
+  } finally {
+    storage.uploadUrl = original;
+  }
+});
+
 test('CORS: allowed origin gets headers, others do not', async () => {
   const ok = await fetch(`${base}/api/photos`, { method: 'OPTIONS', headers: { origin: ORIGIN } });
   assert.equal(ok.status, 204);
