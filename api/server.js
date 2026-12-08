@@ -22,4 +22,7 @@ const app = createApp({
 });
 
 const port = Number(env.PORT) || 8080;
-app.listen(port, () => console.log(`API listening on ${port}`));
+app.listen(port, () => {
+  console.log(`API listening on ${port}`);
+  storage.selfTest();
+});

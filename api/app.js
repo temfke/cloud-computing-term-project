@@ -65,6 +65,8 @@ export function createApp({ db, storage, verifyToken, notifyKey, allowedOrigins 
 
     const id = randomUUID();
     const key = storage.originalKey(req.user.userId, id);
+    // Sign first: if that fails, no orphan "processing" record is left behind.
+    const uploadUrl = await storage.uploadUrl(key, req.body.contentType);
     await db.createPhoto({
       id,
       userId: req.user.userId,
@@ -75,7 +77,7 @@ export function createApp({ db, storage, verifyToken, notifyKey, allowedOrigins 
       createdAt: new Date().toISOString(),
       originalKey: key,
     });
-    return res.status(201).json({ id, uploadUrl: await storage.uploadUrl(key, req.body.contentType) });
+    return res.status(201).json({ id, uploadUrl });
   });
 
   // Called by the AWS Lambda when the thumbnail exists. Not for browsers:
