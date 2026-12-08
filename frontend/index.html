@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bulut Galeri</title>
+
+  <!-- Google Analytics 4 (gtag.js). The measurement ID is public, not a secret. -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PE0GCGWGY6"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    // Open the page with ?ga_debug=1 to see events in GA4 DebugView.
+    gtag('config', 'G-PE0GCGWGY6',
+      new URLSearchParams(location.search).has('ga_debug') ? { debug_mode: true } : {});
+  </script>
+
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Microsoft sign-in (MSAL.js), pinned version + Subresource Integrity hash. -->
+  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.30.0/lib/msal-browser.min.js"
+          integrity="sha384-RGxxfG5yRS8DLU7ZJ8OoLhbV/BsJFHyPuMVHrTLbpj3t5Z15LnviJmaznKY/a7LZ"
+          crossorigin="anonymous"></script>
+  <script src="js/config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Bulut Galeri</h1>
+    <div class="user-box">
+      <span id="user-name"></span>
+      <button id="login-btn" type="button" hidden>Microsoft ile giriş yap</button>
+      <button id="logout-btn" type="button" class="secondary" hidden>Çıkış</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="status" role="status"></p>
+
+    <section id="signed-out" hidden>
+      <p>Fotoğraf yüklemek ve galerini görmek için Microsoft hesabınla giriş yap.</p>
+    </section>
+
+    <section id="signed-in" hidden>
+      <form id="upload-form">
+        <label for="file-input">Fotoğraf seç (JPEG, PNG veya WebP, en fazla 5 MB)</label>
+        <div class="row">
+          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <button id="upload-btn" type="submit">Yükle</button>
+        </div>
+      </form>
+
+      <h2>Galerim</h2>
+      <p id="empty" hidden>Henüz fotoğraf yok.</p>
+      <ul id="gallery"></ul>
+    </section>
+  </main>
+</body>
+</html>
