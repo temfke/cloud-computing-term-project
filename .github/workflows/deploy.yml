@@ -47,7 +47,7 @@ jobs:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
       - run: terraform init
-      - run: terraform apply -auto-approve -no-color
+      - run: terraform apply -auto-approve -no-color -lock-timeout=10m
       - name: Export outputs (public IDs and URLs only)
         id: out
         run: |
@@ -80,7 +80,7 @@ jobs:
         working-directory: infra/aws
         run: |
           terraform init
-          terraform apply -auto-approve -no-color
+          terraform apply -auto-approve -no-color -lock-timeout=10m
 
   api:
     name: Deploy API (App Service)

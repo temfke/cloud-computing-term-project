@@ -79,7 +79,7 @@ jobs:
       - run: terraform validate
       - name: Plan
         run: |
-          terraform plan -no-color -out=tfplan | tee plan.txt
+          terraform plan -no-color -lock-timeout=10m -out=tfplan | tee plan.txt
           { echo '### Azure plan'; echo '```'; grep -E '^\s+# |^Plan:|^No changes' plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   plan-aws:
@@ -106,5 +106,5 @@ jobs:
         run: |
           terraform init
           terraform validate
-          terraform plan -no-color -out=tfplan | tee plan.txt
+          terraform plan -no-color -lock-timeout=10m -out=tfplan | tee plan.txt
           { echo '### AWS plan'; echo '```'; grep -E '^\s+# |^Plan:|^No changes' plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
