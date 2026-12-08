@@ -11,7 +11,7 @@ resource "azurerm_static_web_app" "web" {
 # ---------- API: App Service, Linux, F1 (Free) ----------
 resource "azurerm_service_plan" "api" {
   name                = "ccproj-plan"
-  location            = var.location
+  location            = var.app_service_location
   resource_group_name = data.azurerm_resource_group.app.name
   os_type             = "Linux"
   sku_name            = "F1" # free; never B1 or above
@@ -20,7 +20,7 @@ resource "azurerm_service_plan" "api" {
 
 resource "azurerm_linux_web_app" "api" {
   name                = "ccproj-api-${local.suffix}"
-  location            = var.location
+  location            = var.app_service_location
   resource_group_name = data.azurerm_resource_group.app.name
   service_plan_id     = azurerm_service_plan.api.id
   https_only          = true
