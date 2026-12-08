@@ -1,0 +1,51 @@
+name: OIDC test
+
+# Proves that GitHub Actions reaches both clouds with short-lived OIDC tokens,
+# no stored secrets. Safe to run any time: it only reads.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # lets the job request an OIDC token
+  contents: read
+
+jobs:
+  oidc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show OIDC claims (never the token itself)
+        run: |
+          TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)
+          echo "::add-mask::$TOKEN"
+          PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+')
+          case $(( ${#PAYLOAD} % 4 )) in 2) PAYLOAD="$PAYLOAD==" ;; 3) PAYLOAD="$PAYLOAD=" ;; esac
+          echo "$PAYLOAD" | base64 -d | jq '{sub, aud, iss, ref, event_name}'
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Azure checks
+        run: |
+          az group show -n "${{ vars.AZURE_RESOURCE_GROUP }}" --query "{group:name, location:location}" -o table
+          echo "State blobs visible to the pipeline:"
+          az storage blob list --auth-mode login \
+            --account-name "${{ vars.AZURE_STATE_STORAGE_ACCOUNT }}" \
+            --container-name "${{ vars.AZURE_STATE_CONTAINER }}" --query "length(@)" -o tsv
+
+      - name: AWS login (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: AWS checks
+        run: |
+          aws sts get-caller-identity --query Arn --output text
+          aws s3api head-bucket --bucket "${{ vars.AWS_STATE_BUCKET }}" && echo "State bucket reachable"
