@@ -5,6 +5,16 @@
 resource "aws_iam_openid_connect_provider" "entra" {
   url            = "https://${local.entra_issuer}"
   client_id_list = [local.azure.aws_federation_client_id]
+
+  # AWS checks the TLS chain of login.microsoftonline.com against these (it only
+  # skips the check for a few IdPs such as GitHub). Microsoft serves two chains
+  # from different front ends, so one auto-computed thumbprint fails at random
+  # ("InvalidIdentityToken"). SHA-1 of the top certificate of each chain:
+  #   echo | openssl s_client -connect login.microsoftonline.com:443 -showcerts
+  thumbprint_list = [
+    "b5ee89e77326ab2bf1775bd99c19a28947ff8184", # Microsoft TLS RSA Root G2
+    "1b511abead59c6ce207077c0bf0e0043b1382612", # DigiCert Global G2 TLS RSA SHA256 2020 CA1
+  ]
 }
 
 data "aws_iam_policy_document" "api_trust" {
