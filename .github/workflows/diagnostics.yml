@@ -1,0 +1,52 @@
+name: Diagnostics
+
+# Read-only look at the running system, with the pipeline's OIDC identities
+# (so nobody needs root or portal access for troubleshooting).
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How many minutes of Lambda logs to show
+        default: "60"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  aws:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Latest objects in the photo bucket (keys and sizes only)
+        run: |
+          bucket="ccproj-photos-$(aws sts get-caller-identity --query Account --output text)"
+          aws s3api list-objects-v2 --bucket "$bucket" \
+            --query "reverse(sort_by(Contents || \`[]\`, &LastModified))[:10].[LastModified, Size, Key]" --output table
+      - name: Thumbnail Lambda logs
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          [[ "$MINUTES" =~ ^[0-9]+$ ]] || MINUTES=60
+          since=$(( ($(date +%s) - MINUTES * 60) * 1000 ))
+          aws logs filter-log-events --log-group-name /aws/lambda/ccproj-thumbnail \
+            --start-time "$since" --query "events[].message" --output text | tail -n 60
+
+  azure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: API status and Key Vault references
+        run: |
+          app=$(az webapp list -g "${{ vars.AZURE_RESOURCE_GROUP }}" --query "[0].name" -o tsv)
+          az webapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n "$app" --query "{name:name, state:state, host:defaultHostName}" -o table
+          az rest --method get --url "https://management.azure.com/subscriptions/${{ vars.AZURE_SUBSCRIPTION_ID }}/resourceGroups/${{ vars.AZURE_RESOURCE_GROUP }}/providers/Microsoft.Web/sites/$app/config/configreferences/appsettings?api-version=2023-12-01" \
+            --query "value[].{setting:name, status:properties.status}" -o table
+          curl -s "https://$(az webapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n "$app" --query defaultHostName -o tsv)/healthz"; echo
