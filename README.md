@@ -6,7 +6,7 @@ photo files, the event-driven thumbnail function and its secret run on **AWS**. 
 is created by **Terraform** and shipped by **GitHub Actions** with OIDC (no stored cloud keys).
 
 - Demo video: _TODO (link)_
-- Live site: _TODO (Static Web Apps URL; torn down after grading)_
+- Live site: https://lemon-wave-0b206860f.6.azurestaticapps.net (removed with `terraform destroy` after grading)
 
 ## Architecture
 
@@ -80,8 +80,9 @@ AWS credentials, and the Lambda calls the API when a thumbnail is ready.
 ## Security
 
 - **No long-lived cloud keys anywhere.** GitHub Actions uses OIDC to both clouds. The API reaches
-  AWS by exchanging its **managed identity token** for one-hour STS credentials
-  (`AssumeRoleWithWebIdentity`; the role trusts only that identity in our tenant).
+  AWS by exchanging a **managed identity token** for one-hour STS credentials
+  (`AssumeRoleWithWebIdentity`). It uses a user-assigned identity made only for this; the AWS role
+  trusts tokens from our tenant whose subject is that identity and nothing else.
   Cosmos DB has key authentication **disabled**; the API uses its managed identity.
 - **Secrets** live only in Key Vault and Secrets Manager. App settings hold a Key Vault reference,
   not the value. The Static Web Apps deployment token is fetched at deploy time and masked.
@@ -99,7 +100,8 @@ function/          Node.js Lambda (sharp) for thumbnails, with tests
 infra/bootstrap/   run once locally: state storage + GitHub OIDC identities (local state)
 infra/azure/       Azure stack (remote state: Azure Blob)
 infra/aws/         AWS stack (remote state: S3 with native locking)
-.github/workflows/ pr.yml (checks + plan), deploy.yml (apply + deploy), oidc-test.yml
+.github/workflows/ pr.yml (checks + plan), deploy.yml (apply + deploy),
+                   oidc-test.yml, diagnostics.yml (read-only troubleshooting, run by hand)
 ```
 
 ## Deploy
@@ -134,6 +136,16 @@ infra/aws/         AWS stack (remote state: S3 with native locking)
 
 Actual cost screenshots: _TODO_
 
+## Problems met along the way
+
+| Problem | Cause | Fix |
+|---|---|---|
+| App Service F1 could not be created in Germany West Central | New subscription had an F1 quota of 0 there | App Service in Sweden Central (Cosmos DB and Key Vault stayed in Frankfurt) |
+| API could not read the notify key after the first deploy | App Service cached the Key Vault reference before the role assignment existed | A deploy step refreshes the Key Vault references |
+| Uploads failed with HTTP 500: AWS STS said `InvalidIdentityToken` | Entra v2 tokens carry both `aud` and `azp`; STS then checks `azp` (the identity that asked for the token) instead of `aud` | A user-assigned identity whose client id Terraform knows; that id is on the IAM OIDC provider. The API logs a startup self-test of this exchange |
+| Terraform wanted to replace an Azure role assignment on a clean plan | Windows CRLF line endings inside a heredoc condition | `.gitattributes` forces LF for `*.tf` |
+| Pull-request plan failed while a deploy was running | Remote state lock held by the deploy | `-lock-timeout=10m` on plans and applies |
+
 ## Contributions
 
 Single-person project: all parts by temfke.
@@ -144,3 +156,5 @@ Single-person project: all parts by temfke.
 - Disable shared-key access on the state storage account.
 - Content Security Policy on the front end; presigned POST with a size limit instead of PUT.
 - Paid App Service tier with Always On (the F1 API cold-starts after idle periods).
+- A timer-triggered job that marks photos stuck in `processing` (an upload that never reached S3) as failed.
+- Delete and share features (left out on purpose to keep the scope small).
