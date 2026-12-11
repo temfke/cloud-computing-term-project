@@ -34,11 +34,20 @@ export function createUpload(file) {
 
 // The browser sends the file straight to the private S3 bucket; the API never
 // handles file bytes. The S3 upload event then triggers the thumbnail Lambda.
-export async function uploadToStorage(uploadUrl, file) {
-  const res = await fetch(uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type },
-    body: file,
+// XMLHttpRequest (not fetch) because it reports upload progress.
+export function uploadToStorage(uploadUrl, file, onProgress = () => {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl);
+    xhr.setRequestHeader('Content-Type', file.type);
+    xhr.upload.addEventListener('progress', (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    });
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error(`S3 upload: HTTP ${xhr.status}`));
+    });
+    xhr.addEventListener('error', () => reject(new Error('S3 upload: network error')));
+    xhr.send(file);
   });
-  if (!res.ok) throw new Error(`S3 upload: HTTP ${res.status}`);
 }

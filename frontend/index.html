@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#07070d">
   <title>Bulut Galeri</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 21.5a4.5 4.5 0 0 1 .6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 22 21.5z' fill='%23fff'/%3E%3C/svg%3E">
 
   <!-- Google Analytics 4 (gtag.js). The measurement ID is public, not a secret. -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-PE0GCGWGY6"></script>
@@ -25,35 +28,107 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Bulut Galeri</h1>
+  <!-- Decorative moving light behind everything. -->
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Bulut Galeri ana sayfa">
+      <svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+        <defs>
+          <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#22d3ee"/>
+          </linearGradient>
+        </defs>
+        <rect width="32" height="32" rx="9" fill="url(#logo-g)"/>
+        <path d="M9 21.5a4.5 4.5 0 0 1 .6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 22 21.5z" fill="#fff"/>
+      </svg>
+      <span>Bulut<b>Galeri</b></span>
+    </a>
     <div class="user-box">
-      <span id="user-name"></span>
-      <button id="login-btn" type="button" hidden>Microsoft ile giriş yap</button>
-      <button id="logout-btn" type="button" class="secondary" hidden>Çıkış</button>
+      <span id="user-name" class="user-chip" hidden></span>
+      <button id="login-btn" type="button" class="btn btn-primary" hidden>Giriş yap</button>
+      <button id="logout-btn" type="button" class="btn btn-ghost" hidden>Çıkış</button>
     </div>
   </header>
 
   <main>
-    <p id="status" role="status"></p>
+    <!-- Signed out: landing -->
+    <section id="signed-out" class="hero" hidden>
+      <p class="eyebrow"><span class="dot"></span> Azure × AWS · multi-cloud</p>
+      <h1>Fotoğrafların <span class="gradient-text">iki bulutta</span><br>güvende.</h1>
+      <p class="lead">
+        Microsoft hesabınla giriş yap, fotoğrafını bırak. Dosya doğrudan özel bir S3 bucket'ına gider,
+        küçük resmini AWS Lambda saniyeler içinde hazırlar.
+      </p>
+      <button id="hero-login-btn" type="button" class="btn btn-primary btn-lg">
+        <svg viewBox="0 0 21 21" aria-hidden="true" class="ms-logo">
+          <rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+          <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+        </svg>
+        Microsoft ile başla
+      </button>
 
-    <section id="signed-out" hidden>
-      <p>Fotoğraf yüklemek ve galerini görmek için Microsoft hesabınla giriş yap.</p>
+      <ul class="features">
+        <li class="glass"><span class="feature-icon">🔐</span><b>Entra ID girişi</b><small>Token'ı API doğrular</small></li>
+        <li class="glass"><span class="feature-icon">🪣</span><b>Özel S3 bucket</b><small>Sadece imzalı linklerle</small></li>
+        <li class="glass"><span class="feature-icon">⚡</span><b>Olayla tetiklenen Lambda</b><small>Yükleme anında küçük resim</small></li>
+        <li class="glass"><span class="feature-icon">🧱</span><b>Terraform + Actions</b><small>Anahtarsız, OIDC ile deploy</small></li>
+      </ul>
     </section>
 
+    <!-- Signed in: upload + gallery -->
     <section id="signed-in" hidden>
-      <form id="upload-form">
-        <label for="file-input">Fotoğraf seç (JPEG, PNG veya WebP, en fazla 5 MB)</label>
-        <div class="row">
-          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" required>
-          <button id="upload-btn" type="submit">Yükle</button>
+      <div class="welcome">
+        <h1>Merhaba, <span id="first-name" class="gradient-text"></span> 👋</h1>
+        <p class="stats"><span id="photo-count">0</span> fotoğraf · <span id="ready-count">0</span> hazır</p>
+      </div>
+
+      <form id="upload-form" class="dropzone glass">
+        <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
+        <label for="file-input" class="dropzone-label">
+          <span class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="dropzone-title">Fotoğrafı buraya sürükle ya da <u>seç</u></span>
+          <span class="dropzone-hint">JPEG, PNG veya WebP · en fazla 5 MB</span>
+        </label>
+        <div id="progress" class="progress" hidden>
+          <div class="progress-info"><span id="progress-label">Yükleniyor…</span><span id="progress-pct">0%</span></div>
+          <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
         </div>
       </form>
 
-      <h2>Galerim</h2>
-      <p id="empty" hidden>Henüz fotoğraf yok.</p>
-      <ul id="gallery"></ul>
+      <div class="section-head">
+        <h2>Galerim</h2>
+      </div>
+      <div id="empty" class="empty glass" hidden>
+        <span aria-hidden="true">🌤️</span>
+        <p>Henüz fotoğraf yok. İlkini yukarıdan yükle!</p>
+      </div>
+      <ul id="gallery" class="gallery"></ul>
     </section>
   </main>
+
+  <p id="status" class="toast" role="status" aria-live="polite"></p>
+
+  <dialog id="lightbox" class="lightbox" aria-label="Fotoğraf">
+    <button id="lightbox-close" type="button" class="lightbox-close" aria-label="Kapat">×</button>
+    <figure>
+      <img id="lightbox-img" alt="">
+      <figcaption>
+        <span id="lightbox-name"></span>
+        <a id="lightbox-open" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">Orijinali aç ↗</a>
+      </figcaption>
+    </figure>
+  </dialog>
+
+  <footer class="footer">
+    <span>Azure Static Web Apps · App Service · Cosmos DB · Key Vault</span>
+    <span class="sep">✦</span>
+    <span>AWS S3 · Lambda · Secrets Manager</span>
+    <span class="sep">✦</span>
+    <span>Terraform ile kuruldu</span>
+  </footer>
 </body>
 </html>
