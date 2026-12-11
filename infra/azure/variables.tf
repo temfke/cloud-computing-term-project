@@ -32,7 +32,7 @@ variable "aws_region" {
 }
 
 variable "admin_object_id" {
-  description = "Your own Entra object ID: gets Key Vault Reader to see secret names in the portal."
+  description = "Your own Entra object ID: Key Vault Reader (secret names in the portal) and Cosmos DB data access."
   type        = string
   default     = ""
 }
