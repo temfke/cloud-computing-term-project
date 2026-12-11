@@ -72,3 +72,14 @@ resource "azurerm_cosmosdb_sql_role_assignment" "api" {
   principal_id        = azurerm_linux_web_app.api.identity[0].principal_id
   scope               = azurerm_cosmosdb_account.db.id
 }
+
+# Same role for you (admin_object_id), to look at or clean up data with your own
+# az login: the account has no keys, so this is the only way in besides the API.
+resource "azurerm_cosmosdb_sql_role_assignment" "admin" {
+  count               = var.admin_object_id == "" ? 0 : 1
+  resource_group_name = data.azurerm_resource_group.app.name
+  account_name        = azurerm_cosmosdb_account.db.name
+  role_definition_id  = "${azurerm_cosmosdb_account.db.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002"
+  principal_id        = var.admin_object_id
+  scope               = azurerm_cosmosdb_account.db.id
+}
