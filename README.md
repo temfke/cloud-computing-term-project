@@ -134,7 +134,20 @@ infra/aws/         AWS stack (remote state: S3 with native locking)
 | S3, Lambda, CloudWatch Logs | Free tier / credits | $0 (credits) |
 | Secrets Manager | 1 secret, ~$0.40/month prorated | < $0.50 (credits) |
 
-Actual cost screenshots: _TODO_
+### Actual cost
+
+Screenshots taken on 13 Dec 2026, before `terraform destroy`:
+
+- **Azure** (Cost analysis, 8–14 Dec): actual cost **< $0.01** (Key Vault and the state
+  storage account; App Service, Cosmos DB and bandwidth $0.00). Forecast for the period: $0.07.
+- **AWS** (December bill): **USD 0.00** charged. About $0.06 of usage in Frankfurt is
+  covered by credits; $139.94 of the $140 credit remains.
+
+![Azure Cost analysis, 8–14 Dec 2026](docs/azure-costs.png)
+
+![AWS bill, December 2026](docs/aws-bills.png)
+
+![AWS credits](docs/aws-credits.png)
 
 ## Problems met along the way
 
