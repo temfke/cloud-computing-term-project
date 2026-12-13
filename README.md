@@ -5,7 +5,7 @@ browse their own gallery. The front end, API, database and secrets run on **Azur
 photo files, the event-driven thumbnail function and its secret run on **AWS**. Everything
 is created by **Terraform** and shipped by **GitHub Actions** with OIDC (no stored cloud keys).
 
-- Demo video: _TODO (link)_
+- Demo video: https://www.youtube.com/watch?v=6Kyw9M2jhLU
 - Live site: https://lemon-wave-0b206860f.6.azurestaticapps.net (removed with `terraform destroy` after grading)
 
 ## Architecture
